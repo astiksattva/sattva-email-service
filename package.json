@@ -1,0 +1,28 @@
+{
+  "name": "centralized-email-service",
+  "version": "1.0.0",
+  "description": "Private service: many static websites -> one API -> branded contact-form emails.",
+  "main": "src/server.js",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db:migrate": "node scripts/migrate.js",
+    "project:create": "node scripts/create-project.js",
+    "test": "node --test --test-concurrency=1 tests/"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "handlebars": "^4.7.10",
+    "helmet": "^8.3.0",
+    "mysql2": "^3.26.0",
+    "nodemailer": "^10.6.2",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo contact form</title>
+  <!-- Cloudflare Turnstile widget script -->
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 460px; margin: 40px auto; padding: 0 16px; }
+    label { display: block; margin-top: 12px; font-size: 14px; }
+    input, textarea { width: 100%; padding: 8px; box-sizing: border-box; }
+    button { margin-top: 16px; padding: 10px 18px; }
+    #status { margin-top: 14px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>Demo contact form</h2>
+  <p style="font-size:13px;color:#555">
+    This page is how a REAL client website talks to the service: Turnstile → token → submit.
+    Open with <code>?projectId=YOUR_ID</code>.
+  </p>
+
+  <form id="form">
+    <label>Name <input name="name" required></label>
+    <label>Email <input name="email" type="email" required></label>
+    <label>Phone <input name="phone"></label>
+    <label>Message <textarea name="message" rows="4" required></textarea></label>
+
+    <!-- Turnstile TEST sitekey (always passes). Use your real sitekey in production. -->
+    <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA" style="margin-top:12px"></div>
+
+    <button type="submit">Send</button>
+  </form>
+  <div id="status"></div>
+
+  <script>
+    // Same origin as the API when served by this project. A real site would use the
+    // full service URL here, e.g. "https://mail.yourdomain.com".
+    const API = location.origin;
+    const projectId = new URLSearchParams(location.search).get('projectId');
+    const statusEl = document.getElementById('status');
+
+    document.getElementById('form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      statusEl.textContent = 'Sending...';
+      try {
+        // The widget adds a hidden field with its token.
+        const captchaToken = new FormData(event.target).get('cf-turnstile-response');
+
+        // STEP A: trade the CAPTCHA token for our short-lived submission token.
+        const a = await fetch(`${API}/api/v1/forms/token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ projectId, captchaToken }),
+        });
+        const aJson = await a.json();
+        if (!a.ok) throw new Error(aJson.error?.message || 'Could not get token');
+
+        // STEP B: send the form with that token.
+        const formData = Object.fromEntries(new FormData(event.target));
+        delete formData['cf-turnstile-response']; // not part of the visitor's message
+        const b = await fetch(`${API}/api/v1/forms/submit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Submission-Token': aJson.submissionToken },
+          body: JSON.stringify({ projectId, formData }),
+        });
+        const bJson = await b.json();
+        if (!b.ok) throw new Error(bJson.error?.message || 'Send failed');
+
+        statusEl.textContent = '✅ ' + bJson.message;
+        event.target.reset();
+      } catch (err) {
+        statusEl.textContent = '❌ ' + err.message;
+      } finally {
+        if (window.turnstile) turnstile.reset(); // widget token is single-use: get a fresh one
+      }
+    });
+  </script>
+</body>
+</html>
